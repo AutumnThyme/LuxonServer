@@ -77,7 +77,7 @@ void GameServerHandler::HandleDisconnect() {
                 event.top_params[DictKeyCodes::GameAndActor::ActorNo] = actor_id;
                 event.top_params[DictKeyCodes::GameAndActor::ActorList] = actor_ids;
                 if (was_master)
-                    event.top_params[GameProps::MasterClientId] = game->master_actor;
+                    event.top_params[DictKeyCodes::MetadataAndMisc::MasterClientId] = game->master_actor;
                 get_game()->broadcast_event(event);
             }
         }
@@ -473,9 +473,8 @@ void GameServerHandler::HandleOperationRequest(ser::OperationRequestMessage&& re
             // Send success response
             const ser::OperationResponseMessage resp{.operation_code = OpCodes::Lite::Leave, .return_code = ErrorCodes::Core::Ok};
             send(proto_->Serialize(resp));
-            return;
 
-            // Disconnect, handler will do the rest
+            // Disconnect; handler will do the rest (remove peer, broadcast Leave event)
             has_left = true;
             peer_->disconnect();
 

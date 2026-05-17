@@ -100,6 +100,12 @@ struct ServerManagerConfig {
     ///
     uint32_t tick_time_budget = 2000;
 
+    ///
+    /// \brief Maximum messages per second per peer
+    /// Peers exceeding this rate will be disconnected.
+    ///
+    uint32_t max_messages_per_second = 500;
+
 #ifdef LUXON_SERVER_ENABLE_SETTINGS_DATABASE
     ///
     /// \brief Settings database file path
@@ -210,6 +216,7 @@ private:
     unsigned max_connections_ = 0;
     uint8_t max_game_peers_ = 0;
     uint32_t tick_time_budget_ = 2000;
+    uint32_t max_messages_per_second_ = 500;
 
     void setup();
 #ifdef LUXON_SERVER_ENABLE_WEBSERVER

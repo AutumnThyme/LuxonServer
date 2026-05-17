@@ -296,6 +296,9 @@ ServerManagerConfig ServerManager::parse_config(const std::string& config_conten
         } else if (key == "TickTimeBudget") {
             if (!section.IsNone())
                 config.tick_time_budget = section.As<uint32_t>();
+        } else if (key == "MaxMessagesPerSecond") {
+            if (!section.IsNone())
+                config.max_messages_per_second = section.As<uint32_t>();
 #ifdef LUXON_SERVER_ENABLE_SETTINGS_DATABASE
         } else if (key == "SettingsDatabase") {
             if (!section.IsNone())
@@ -324,6 +327,7 @@ ServerManager::ServerManager(ServerManagerConfig config) : endpoints(std::move(c
     max_connections_ = config.max_connections;
     max_game_peers_ = NormalizeMaxGamePeers(config.max_game_peers);
     tick_time_budget_ = config.tick_time_budget;
+    max_messages_per_second_ = config.max_messages_per_second;
 
 #ifdef LUXON_SERVER_ENABLE_SETTINGS_DATABASE
     if (!config.settings_database_path.empty()) {
@@ -619,6 +623,7 @@ void ServerManager::setup() {
     cfg.time_base = enet::EnetPeer::create_time_base();
     cfg.time_ping_interval_ms = 1000;
     cfg.disconnect_timeout_ms = 5000;
+    cfg.max_messages_per_second = max_messages_per_second_;
 
     // Create servers
     for (const auto& config : configs_) {

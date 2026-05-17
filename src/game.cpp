@@ -330,8 +330,22 @@ void Game::trigger_lobby_update() {
         handler.game_change(shared_this);
 }
 
+// MaxPlayers is handled explicitly to accept both uint8_t (byte) and int32_t/int16_t (int) from clients.
+static bool store_max_peers(const ser::Value& value, uint8_t& target) {
+    if (const auto *p = value.get_ptr<uint8_t>())  { target = *p;                          return true; }
+    if (const auto *p = value.get_ptr<int32_t>())  { target = static_cast<uint8_t>(*p);    return true; }
+    if (const auto *p = value.get_ptr<int16_t>())  { target = static_cast<uint8_t>(*p);    return true; }
+    return false;
+}
+
+static bool compare_max_peers(const ser::Value& value, uint8_t actual) {
+    if (const auto *p = value.get_ptr<uint8_t>())  return *p == actual;
+    if (const auto *p = value.get_ptr<int32_t>())  return static_cast<uint8_t>(*p) == actual;
+    if (const auto *p = value.get_ptr<int16_t>())  return static_cast<uint8_t>(*p) == actual;
+    return false;
+}
+
 #define PROP_MAP                                                                                                                                               \
-    PROP_MAP_ENTRY(MaxPlayers, uint8_t, max_peers, true);                                                                                                      \
     PROP_MAP_ENTRY(IsVisible, bool, is_visible, false);                                                                                                        \
     PROP_MAP_ENTRY(IsOpen, bool, is_open, true);                                                                                                               \
     PROP_MAP_ENTRY(PlayerTTL, int32_t, player_ttl, false);                                                                                                     \
@@ -346,6 +360,9 @@ ser::Value Game::get_game_prop(const ser::Value& key) {
 
     if (key.is<uint8_t>()) {
         switch (key.get<uint8_t>()) {
+        case GameProps::MaxPlayers:
+            update_lobby = true;
+            return max_peers;
 #define PROP_MAP_ENTRY(game_param, type, var, updates_lobby)                                                                                                   \
     case GameProps::game_param:                                                                                                                                \
         update_lobby |= updates_lobby;                                                                                                                         \
@@ -388,6 +405,7 @@ ser::Hashtable Game::get_game_props(bool no_custom) {
 #define PROP_MAP_ENTRY(game_param, type, var, updates_lobby) fres[GameProps::game_param] = static_cast<type>(var);
     PROP_MAP
 #undef PROP_MAP_ENTRY
+    fres[GameProps::MaxPlayers] = max_peers;
     fres[GameProps::PlayerCount] = static_cast<uint8_t>(peers.size());
 
     return fres;
@@ -412,6 +430,10 @@ void Game::insert_game_props(ser::Hashtable update) {
         if (key.is<uint8_t>()) {
             // Update built in props
             switch (key.get<uint8_t>()) {
+            case GameProps::MaxPlayers:
+                if (store_max_peers(value, max_peers))
+                    update_lobby = true;
+                break;
 #define PROP_MAP_ENTRY(game_param, type, var, updates_lobby)                                                                                                   \
     case GameProps::game_param:                                                                                                                                \
         update_lobby |= value.store_if<type>(var) && updates_lobby;                                                                                            \
@@ -439,6 +461,8 @@ bool Game::expect_game_props(ser::Hashtable expected) {
     ZoneScoped;
 
     bool ok = true;
+    if (expected.contains(GameProps::MaxPlayers))
+        ok &= compare_max_peers(expected[GameProps::MaxPlayers], max_peers);
 #define PROP_MAP_ENTRY(game_param, type, var, updates_lobby)                                                                                                   \
     if (expected.contains(GameProps::game_param))                                                                                                              \
         ok &= expected[GameProps::game_param].is_equal<type>(var);
@@ -448,6 +472,8 @@ bool Game::expect_game_props(ser::Hashtable expected) {
         return false;
 
     for (const auto& [key, value] : expected) {
+        if (key == GameProps::MaxPlayers)
+            continue;
 #define PROP_MAP_ENTRY(game_param, type, var, updates_lobby)                                                                                                   \
     if (key == GameProps::game_param)                                                                                                                          \
         continue;
